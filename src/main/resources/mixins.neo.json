@@ -45,6 +45,7 @@
     "MixinKeyboardHandlerCinematic",
     "MixinKeyboardHandlerInventoryMove",
     "MixinLevelExtractor",
+    "MixinLivingEntityInterpolation",
     "MixinLivingEntityRendererRandomTexture",
     "MixinMapRenderer",
     "MixinMinecraft",

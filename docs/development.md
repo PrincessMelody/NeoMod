@@ -274,3 +274,23 @@ Mod 一覧の**設定ボタン (各 Mod の設定画面を開く) と、行に�
 - 対応しないもの: `nbt` (これを持つルールは使わない)、ラマ・シュルカー・ベッドの色。目・重ね絵などの重ねて描く部分、生き物以外、`optifine/mob/` (旧 Random Mobs の置き場)、`wolf.properties` を `wolf_tame` などの変種に使う規則
 - 負荷: OFF のときは描画用データを作る時に設定を 1 回引くだけ。ON のときは、元の絵ごとに設定を 1 回だけ読み、リソースの再読み込みで捨てる。個体の状態は初めて見た時に 1 回だけ調べる
 - Forge 版には未接続 (Mixin 前提)
+
+## エンティティ移動の補間
+`neo.interpolation` + `MixinLivingEntityInterpolation`。26.3にてエンティティの移動補間方式の変更に伴なった、エンティティのカクつきを修正し、Mob・プレイヤーの移動補間方式を26.2方式と切り替えます。←26.4snapshot7にてカクつきは修正されました。
+- 26.3 (VANILLA):
+  Minecraft標準の補間方式を利用する
+- 26.2 (CLASSIC):
+  LinearInterpolationHandlerを利用し、
+  3 tickで最新の目標位置まで線形補間する
+- 対象:
+  LivingEntity (プレイヤー・Mob)
+- 設定:
+  `entity_interpolation`
+  - vanilla
+  - classic
+- 保存:
+  options.txt の `neo_entity_interpolation`
+- 設定変更時:
+  読み込み済みEntityの補間ハンドラも更新する
+- サーバー:
+  サーバー側の移動計算は変更しない

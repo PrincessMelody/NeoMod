@@ -273,5 +273,8 @@
   "neo.spawner.no_name": "(名前未取得)",
   "key.spawnerinfo.toggle_range": "検知距離の表示の切り替え",
   "neo.spawner.range_on": "§a[SpawnerInfo] 検知距離の表示: ON",
-  "neo.spawner.range_off": "§7[SpawnerInfo] 検知距離の表示: OFF"
+  "neo.spawner.range_off": "§7[SpawnerInfo] 検知距離の表示: OFF",
+  "option.modmenu.entity_interpolation": "エンティティ移動の補間方式",
+  "option.modmenu.entity_interpolation.vanilla": "26.3（標準）",
+  "option.modmenu.entity_interpolation.classic": "26.2（従来）"
 }

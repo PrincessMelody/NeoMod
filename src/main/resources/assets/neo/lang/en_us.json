@@ -273,5 +273,8 @@
   "neo.spawner.no_name": "(name not received)",
   "key.spawnerinfo.toggle_range": "Toggle detection range display",
   "neo.spawner.range_on": "§a[SpawnerInfo] Detection range: ON",
-  "neo.spawner.range_off": "§7[SpawnerInfo] Detection range: OFF"
+  "neo.spawner.range_off": "§7[SpawnerInfo] Detection range: OFF",
+  "option.modmenu.entity_interpolation": "Entity Interpolation",
+  "option.modmenu.entity_interpolation.vanilla": "26.3 (Default)",
+  "option.modmenu.entity_interpolation.classic": "26.2 (Classic)"
 }
