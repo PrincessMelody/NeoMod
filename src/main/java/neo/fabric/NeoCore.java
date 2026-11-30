@@ -29,6 +29,7 @@ public final class NeoCore {
      */
     public static void initClient() {
         ModManagerFabric.init();
+        InterpolationRuntime.init();
         SpawnerInfoClient.init();
         WorldMapClient.init();
         FreeLookState.init();
