@@ -1,6 +1,7 @@
 package neo.menu.config;
 
 import neo.menu.mod.Mod;
+import neo.interpolation.InterpolationMode;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -58,6 +59,9 @@ public class ModManagerConfig {
 
     /** ランダムエンティティの絵: リソースパックの optifine/random/entity/ (OptiFine と同じ書き方) で、名前の付いた生き物などの本体の絵を差し替える。名前の条件とランダムだけ (neo.entitytex)。 */
     public static final BooleanConfigOption RANDOM_ENTITY_TEXTURES = new BooleanConfigOption("random_entity_textures", true);
+
+    /** エンティティ移動の補間方式。 */
+    public static final EnumConfigOption<InterpolationMode> ENTITY_INTERPOLATION = new EnumConfigOption<>("entity_interpolation",InterpolationMode.VANILLA);
 
     @FileOnlyConfig
     public static final BooleanConfigOption MODIFY_TITLE_SCREEN = new BooleanConfigOption("modify_title_screen", true);
