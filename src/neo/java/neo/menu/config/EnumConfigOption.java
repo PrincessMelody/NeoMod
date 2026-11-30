@@ -5,6 +5,9 @@ import neo.menu.util.TranslationUtil;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 import net.minecraft.client.OptionInstance;
 import net.minecraft.network.chat.Component;
@@ -13,6 +16,8 @@ public class EnumConfigOption<E extends Enum<E>> implements OptionConvertible {
     private final String key, translationKey;
     private final Class<E> enumClass;
     private final E defaultValue;
+    private final List<Consumer<E>> listeners =
+    new CopyOnWriteArrayList<>();
 
     public EnumConfigOption(String key, E defaultValue) {
         ConfigOptionStorage.setEnum(key, defaultValue);
@@ -31,7 +36,19 @@ public class EnumConfigOption<E extends Enum<E>> implements OptionConvertible {
     }
 
     public void setValue(E value) {
-        ConfigOptionStorage.setEnum(key, value);
+    E previous = getValue();
+
+    ConfigOptionStorage.setEnum(key, value);
+
+    if (previous != value) {
+        for (Consumer<E> listener : listeners) {
+            listener.accept(value);
+        }
+    }
+    }
+
+    public void onChange(Consumer<E> listener) {
+    listeners.add(listener);
     }
 
     /** options.txt に書く値 (小文字の名前)。 */
@@ -78,7 +95,7 @@ public class EnumConfigOption<E extends Enum<E>> implements OptionConvertible {
                                 .orElse(null), newValue -> newValue.name().toLowerCase())
                 ),
                 getValue(),
-                value -> ConfigOptionStorage.setEnum(key, value)
+                this::setValue
         );
     }
 }
