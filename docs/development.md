@@ -276,7 +276,7 @@ Mod 一覧の**設定ボタン (各 Mod の設定画面を開く) と、行に�
 - Forge 版には未接続 (Mixin 前提)
 
 ## エンティティ移動の補間
-`neo.interpolation` + `MixinLivingEntityInterpolation`。
+`neo.interpolation` + `MixinLivingEntityInterpolation`。26.3にてエンティティの移動補間方式の変更に伴なった、エンティティのカクつきを修正し、Mob・プレイヤーの移動補間方式を26.2方式と切り替えます。←26.4snapshot7にてカクつきは修正されました。
 - 26.3 (VANILLA):
   Minecraft標準の補間方式を利用する
 - 26.2 (CLASSIC):
