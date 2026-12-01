@@ -123,7 +123,7 @@ public final class AfkCinematic {
         }
         checkTicks = 0;
         LocalPlayer player = client.player;
-        if (!ModManagerConfig.AFK_CINEMATIC.getValue() || player == null || client.level == null) {
+        if (ModManagerConfig.AFK_CINEMATIC_IDLE.getValue() <= 0 || player == null || client.level == null) {
             if (idleTicks != 0 || active || lockedOut) {
                 reset(client); // OFF にした / ワールドを離れた: 状態を捨てて、元の視点・HUD に戻す
             }
@@ -196,7 +196,7 @@ public final class AfkCinematic {
             return true;
         }
 
-        if (!hud.isHidden() || !ModManagerConfig.AFK_CINEMATIC.getValue()) {
+        if (!hud.isHidden() || ModManagerConfig.AFK_CINEMATIC_IDLE.getValue() <= 0) {
             return false;
         }
 

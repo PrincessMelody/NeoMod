@@ -49,10 +49,8 @@ public class ModManagerConfig {
     /** サウンドブラウザ: クリエイティブインベントリの右側面のタブから、読み込み済みの音を一覧・試聴・/playsound をコピー (neo.sound)。 */
     public static final BooleanConfigOption SOUND_BROWSER = new BooleanConfigOption("sound_browser", true);
 
-    /** AFK シネマティック: 放置時間 (既定 3 分) の間操作しないと、カメラが映画のようにプレイヤーの周りを動く。何か操作すると止まる (neo.cinematic)。動作は Ji AFK Cinematic を参考にした独自実装 (音楽・キー割り当てなし)。 */
-    public static final BooleanConfigOption AFK_CINEMATIC = new BooleanConfigOption("afk_cinematic", true);
-    /** AFK シネマティックが始まるまでの放置時間。**10 秒単位**のスライダー (1〜60 = 10 秒〜10 分。既定 18 = 3 分)。options.txt の neo_afk_cinematic_idle 行の値も、この単位の整数。 */
-    public static final IntConfigOption AFK_CINEMATIC_IDLE = new IntConfigOption("afk_cinematic_idle", 18, 1, 60, ModManagerConfig::afkIdleText);
+    /** AFK シネマティックが始まるまでの放置時間。**10 秒単位**のスライダー (0 = オフ、1〜60 = 10 秒〜10 分。既定 18 = 3 分)。options.txt の neo_afk_cinematic_idle 行の値も、この単位の整数。 */
+    public static final IntConfigOption AFK_CINEMATIC_IDLE = new IntConfigOption("afk_cinematic_idle", 18, 0, 60, ModManagerConfig::afkIdleText);
 
     /** 旧版の騎乗位置: ゾンビ・スケルトン・ウィッチ・エンダーマンに乗ったときの高さを 1.10.2 に合わせる。自分がサーバーのとき (シングル・LAN のホスト) だけ効く (neo.mount)。 */
     public static final BooleanConfigOption LEGACY_RIDE_POSITION = new BooleanConfigOption("legacy_ride_position", true);
@@ -62,6 +60,9 @@ public class ModManagerConfig {
 
     /** カスタムアイテムテクスチャ互換: リソースパックの optifine/cit/ (OptiFine と同じ書き方) で、名前などの条件でアイテムの絵を差し替える (neo.cit)。 */
     public static final BooleanConfigOption CUSTOM_ITEM_TEXTURES = new BooleanConfigOption("custom_item_textures", true);
+
+    /** 読み込み画面の非表示: 起動・リソース再読み込みの赤い画面と、ワールド読み込み画面の描画だけを止める (neo.loading)。画面そのものは残るので、読み込み中の操作は通らない。 */
+    public static final BooleanConfigOption HIDE_LOADING_SCREEN = new BooleanConfigOption("hide_loading_screen", true);
 
     /** エンティティ移動の補間方式。 */
     public static final EnumConfigOption<InterpolationMode> ENTITY_INTERPOLATION = new EnumConfigOption<>("entity_interpolation",InterpolationMode.VANILLA);
@@ -111,6 +112,9 @@ public class ModManagerConfig {
     private static Component afkIdleText(int tenSecondSteps) {
         int seconds = tenSecondSteps * 10;
         String base = "option.modmenu.afk_cinematic_idle.";
+        if (seconds <= 0) {
+            return Component.translatable(base + "off");
+        }
         if (seconds < 60) {
             return Component.translatable(base + "seconds", seconds);
         }

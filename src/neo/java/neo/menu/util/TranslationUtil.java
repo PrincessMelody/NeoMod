@@ -54,4 +54,12 @@ public class TranslationUtil {
     public static String translationKeyOf(String type, String id) {
         return type + "." + ModManagerInfo.MOD_ID + "." + id;
     }
+
+    /** 設定の項目の説明 (翻訳に「<キー>.tooltip」があればカーソルを乗せた時に出す。無ければ出さない)。 */
+    public static <T> net.minecraft.client.OptionInstance.TooltipSupplier<T> optionTooltip(String translationKey) {
+        String key = translationKey + ".tooltip";
+        return net.minecraft.locale.Language.getInstance().has(key)
+                ? net.minecraft.client.OptionInstance.cachedConstantTooltip(net.minecraft.network.chat.Component.translatable(key))
+                : net.minecraft.client.OptionInstance.noTooltip();
+    }
 }

@@ -58,7 +58,7 @@ public class IntConfigOption implements OptionConvertible {
     public OptionInstance<Integer> asOption() {
         return new OptionInstance<>(
                 translationKey,
-                OptionInstance.noTooltip(),
+                neo.menu.util.TranslationUtil.optionTooltip(translationKey),
                 (text, value) -> CommonComponents.optionNameValue(text, valueText.apply(value)),
                 new OptionInstance.IntRange(min, max),
                 getValue(),

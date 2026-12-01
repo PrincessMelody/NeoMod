@@ -58,7 +58,7 @@ public class BooleanConfigOption implements OptionConvertible {
     public OptionInstance<Boolean> asOption() {
         return new OptionInstance<>(
                 translationKey,
-                OptionInstance.noTooltip(),
+                neo.menu.util.TranslationUtil.optionTooltip(translationKey),
                 (text, value) -> value ? enabledText : disabledText,
                 OptionInstance.BOOLEAN_VALUES,
                 getValue(),

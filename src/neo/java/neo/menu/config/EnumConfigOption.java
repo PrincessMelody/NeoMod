@@ -86,7 +86,7 @@ public class EnumConfigOption<E extends Enum<E>> implements OptionConvertible {
     @Override
     public OptionInstance<E> asOption() {
         return new OptionInstance<>(translationKey,
-                OptionInstance.noTooltip(),
+                neo.menu.util.TranslationUtil.optionTooltip(translationKey),
                 (text, value) -> getValueText(this, value),
                 new OptionInstance.Enum<>(Arrays.asList(enumClass.getEnumConstants()),
                         Codec.STRING.xmap(string -> Arrays.stream(enumClass.getEnumConstants())
