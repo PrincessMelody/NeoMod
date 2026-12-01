@@ -331,8 +331,20 @@ public final class WorldMapScreen extends Screen {
         int size = (int) Math.round(rect.size());
         int border = Math.max(2, size / 40);
         graphics.fill(x - border, y - border, x + size + border, y + size + border, FLAT_PAPER);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, HeldMapView.TEXTURE_ID, x, y, 0.0F, 0.0F, size, size,
-            HeldMapView.RESOLUTION, HeldMapView.RESOLUTION, HeldMapView.RESOLUTION, HeldMapView.RESOLUTION);
+        if (HeldMapView.isFullscreen()) {
+            graphics.fill(x, y, x + size, y + size, HeldMapView.FULLSCREEN_BACKDROP);
+        }
+
+        // 保存済みの地図を 1 枚ずつ、窓の中の位置に貼る (端はピクセルの境目に丸め、隣の地図と隙間・重なりが出ないようにする)
+        int res = HeldMapView.RESOLUTION;
+        for (HeldMapView.TileQuad q : HeldMapView.tiles()) {
+            int sx0 = x + q.x0() * size / res, sx1 = x + q.x1() * size / res;
+            int sy0 = y + q.z0() * size / res, sy1 = y + q.z1() * size / res;
+            if (sx1 > sx0 && sy1 > sy0) {
+                graphics.blit(RenderPipelines.GUI_TEXTURED, q.texture(), sx0, sy0, q.u0(), q.v0(), sx1 - sx0, sy1 - sy0,
+                    q.x1() - q.x0(), q.z1() - q.z0(), MapStore.SIZE, MapStore.SIZE);
+            }
+        }
 
         for (HeldMapView.Marker marker : markers()) {
             drawFlatDecoration(graphics, rect, marker.type(), toScreenX(rect, view, marker.worldX()), toScreenZ(rect, view, marker.worldZ()), 0.0F);
@@ -906,12 +918,8 @@ public final class WorldMapScreen extends Screen {
         }
     }
 
+    /** 未探索の場所へも飛べる (高さが分からなければ WorldMapClient が高所へ飛んでから地面へ降ろす)。 */
     private void teleportToPoint(int worldX, int worldZ) {
-        if (!isExplored(worldX, worldZ)) {
-            notifyPlayer("neo.map.unexplored");
-            return;
-        }
-
         Integer ground = groundAt(worldX, worldZ);
         sendTeleport(worldX, ground == null ? MapPins.NO_Y : ground, worldZ);
     }

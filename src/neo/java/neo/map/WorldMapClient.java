@@ -7,6 +7,7 @@ import neo.event.NeoClientEvents;
 import neo.event.NeoKeyMappings;
 import neo.menu.config.ModManagerConfig;
 import neo.util.PermissionGate;
+import net.minecraft.util.Mth;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
@@ -345,7 +346,11 @@ public final class WorldMapClient {
         }
 
         if (level.dimensionType().hasCeiling()) {
-            player.sendOverlayMessage(Component.translatable("neo.map.unknown_height"));
+            if (player.isSpectator()) {
+                sendTp(player, x, Mth.floor(player.getY()), z); // 天井のある次元は上から地面を探せない。スペクテイターは今の高さのまま飛ぶ (埋まっても動ける)
+            } else {
+                player.sendOverlayMessage(Component.translatable("neo.map.unknown_height"));
+            }
             return;
         }
 

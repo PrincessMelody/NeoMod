@@ -1,10 +1,13 @@
 package neo.map;
 
 import net.minecraft.client.Minecraft;
-import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.platform.Window;
 import neo.util.NeoAssets;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.MapRenderState;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.Holder;
@@ -17,7 +20,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.saveddata.maps.MapDecoration;
 import net.minecraft.world.level.saveddata.maps.MapDecorationType;
 import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
@@ -34,11 +36,10 @@ import java.util.Optional;
  * 表示する範囲を 1 枚のバニラの地図データ (128x128 ピクセル、スケール 0〜4) に詰めて、クライアントの地図として登録し、
  * メインハンドに「その地図を持っている」ことにする (MixinFirstPersonHandsAndItems)。
  * あとは、バニラの両手持ちの地図 (両腕・紙の枠・チェッカーの下地・装飾アイコンと名前) がそのまま描かれる。
- *  - 色: 表示範囲を、同じスケールの地図 (MapStore) から 1 ピクセルずつ写す (升目の境界に依存しない)。
- *    **中身の画像だけは、バニラの 128x128 ではなく RESOLUTION x RESOLUTION の自前のテクスチャ**にする
+ *  - 色: 窓に重なる保存済みの地図 (MapStore の 1 枚) ごとのテクスチャ (MapTileTextures。中身が変わった時だけ送り直す) を、
+ *    窓の中の位置に並べて貼る (MixinMapRenderer がバニラの 1 枚の四角の代わりに submitTiles を呼ぶ)。窓は RESOLUTION ピクセル四方
  *    (バニラの地図は 1 枚 128 ピクセルなので、1 ブロック 1 ドットだと見える範囲が 128 ブロックしかない)。
- *    バニラの描画は、地図の画像を「ID で渡されたテクスチャ」として四角に貼るだけなので、解像度は自由に変えられる
- *    (MixinMapRenderer で、この地図の画像を差し替える)。紙の枠・両腕・装飾はバニラのまま
+ *    動かしても絵は作り直さず、貼る位置をずらすだけ。紙の枠・両腕・装飾はバニラのまま
  *  - 装飾: 自分の矢印・ピン・旗を、バニラの装飾 (MapDecoration) として渡す。位置は 128x128 の座標系の半ピクセル単位 (バニラと同じ。
  *    中身が高解像度でも、装飾の座標系は変わらない)
  */
@@ -49,38 +50,25 @@ public final class HeldMapView {
     static final int RESOLUTION = 512;
     /** 手持ちの地図の座標系 (装飾の位置に使う) = バニラの 128。 */
     private static final int VANILLA_SIZE = 128;
-    /**
-     * 中身の画像 (512x512 = 26 万ピクセル) の書き直しは重いので、頻度を大きく落とす (バニラの 128x128 = 1.6 万ピクセルとは違う):
-     *  - 動かしている間 (表示窓が変わった): 最大でも VIEW_REFRESH_NANOS ごとに 1 回。止まった直後にも必ず 1 回 (最後の位置が出る)
-     *  - 動かさずに地図の中身だけが変わった (探索が進んだ): CONTENT_REFRESH_NANOS ごとに確認して、変わっていれば書き直す
-     *  - 開いた直後・スケールを変えたとき: すぐ 1 回 (開くときは、読み込む枚数の上限も増やす)
-     * 画面の部品 (矢印・ピン・クリック位置) は、いま画面に出ている窓 (displayedView) を基準にするので、遅れてもずれない。
-     */
-    private static final long VIEW_REFRESH_NANOS = 150_000_000L;
-    private static final long CONTENT_REFRESH_NANOS = 1_000_000_000L;
-    /** 1 回の書き直しでディスクから読む地図の枚数の上限 (通常 / 開いた直後)。 */
-    private static final int LOAD_BUDGET = 4;
+    /** 1 フレームにディスクから読む地図の枚数の上限 (通常 / 開いた直後)。描画のスレッドで読むので、動かしている間は少しずつ。 */
+    private static final int LOAD_BUDGET = 1;
     private static final int LOAD_BUDGET_FIRST = 36;
+    /** この地図の目印として MapRenderState.texture に入れる名前 (テクスチャとしては使わない。見つけたら MixinMapRenderer が submitTiles で描く)。 */
     static final Identifier TEXTURE_ID = Identifier.fromNamespaceAndPath(NeoAssets.NAMESPACE, "map/held");
+    private static final Identifier WHITE_ID = Identifier.fromNamespaceAndPath(NeoAssets.NAMESPACE, "map/white");
     private static final MapItemSavedData[] DATA = new MapItemSavedData[MapStore.MAX_SCALE + 1];
-    private static final byte[] SCRATCH = new byte[RESOLUTION * RESOLUTION];
-    private static final byte[] COMPOSED = new byte[RESOLUTION * RESOLUTION];
-    /** 地図の色 (packed id 0〜255) → ABGR。 */
-    private static final int[] PALETTE = new int[256];
-    /** 全画面: 下地 (チェッカー) を描かないので、未探索 (透明) の部分を地図の画像の側で塗る色 (ABGR)。 */
-    private static final int FULLSCREEN_BACKDROP = 0xFF1E1E1E;
+    /** 全画面: 下地 (チェッカー) を描かないので、未探索 (透明) の部分の下に敷く色 (ARGB)。 */
+    static final int FULLSCREEN_BACKDROP = 0xFF1E1E1E;
+    /** 窓に貼る地図の一覧 (show が毎フレーム作り直す)。 */
+    private static final List<TileQuad> TILES = new ArrayList<>();
 
-    private static DynamicTexture texture;
+    private static DynamicTexture white;
     private static int loadsLeft;
-    /** いま画面に出ている (テクスチャに書いてある) 窓と、その中身の版。 */
+    /** いま画面に出ている窓。 */
     private static View displayed;
-    private static long displayedStamp;
-    private static long lastComposeNanos;
-    private static long lastContentCheckNanos;
 
     private static boolean active;
     private static boolean fullscreen;
-    private static boolean forceUpload;
     private static ItemStack stack;
     private static ResourceKey<Level> dimension;
     private static MapItemSavedData registered;
@@ -94,16 +82,16 @@ public final class HeldMapView {
         }
     }
 
+    /**
+     * 窓に貼る地図 1 枚: 窓のピクセル [x0, x1) x [z0, z1) に、その地図のピクセル (u0, v0) から同じ大きさを貼る。
+     * 地図と窓のピクセルはどちらもスケールの倍数の位置なので、端は必ずピクセルの境目になる。
+     */
+    record TileQuad(Identifier texture, int x0, int z0, int x1, int z1, int u0, int v0) {}
+
     /** 1 つのマーカー (ピン・旗など)。world はブロック座標。 */
     record Marker(Holder<MapDecorationType> type, double worldX, double worldZ, int rotation, Optional<Component> name) {}
 
     private HeldMapView() {}
-
-    static {
-        for (int i = 0; i < PALETTE.length; i++) {
-            PALETTE[i] = MapColor.getColorFromPackedId((byte) i);
-        }
-    }
 
     // ---- バニラの手持ち描画への差し込み (Mixin から) ----
 
@@ -137,11 +125,6 @@ public final class HeldMapView {
     }
 
     static void setFullscreen(boolean value) {
-        if (fullscreen != value) {
-            displayed = null; // 未探索の部分の色が変わるので、画像を書き直す (次のフレームで必ず作り直される)
-            forceUpload = true;
-        }
-
         fullscreen = value;
     }
 
@@ -152,18 +135,69 @@ public final class HeldMapView {
             registered = null; // 次に開くとき、必ず登録し直す
             registeredLevel = null; // 古い ClientLevel を握り続けない
             displayed = null;
-            if (texture != null) {
-                Minecraft.getInstance().getTextureManager().release(TEXTURE_ID);
-                texture = null;
+            TILES.clear();
+            MapTileTextures.clear();
+            if (white != null) {
+                Minecraft.getInstance().getTextureManager().release(WHITE_ID);
+                white = null;
             }
         }
     }
 
-    /** MixinMapRenderer から: この地図の画像を、自前の高解像度のテクスチャに差し替える。 */
+    /** MixinMapRenderer から: この地図に目印を付ける (描く時に submitTiles へ回す)。 */
     public static void overrideTexture(MapId mapId, MapRenderState state) {
-        if (active && texture != null && VIRTUAL_ID.equals(mapId)) {
+        if (active && VIRTUAL_ID.equals(mapId)) {
             state.texture = TEXTURE_ID;
         }
+    }
+
+    /** MixinMapRenderer から: この地図か (バニラの 1 枚の四角を描かず、submitTiles で描く)。 */
+    public static boolean isOurs(MapRenderState state) {
+        return TEXTURE_ID.equals(state.texture);
+    }
+
+    /**
+     * MixinMapRenderer から: バニラの地図の四角 (0〜128、z = -0.01) の代わりに、窓に重なる地図を 1 枚ずつ貼る。
+     * 全画面のときは、未探索 (透明) の部分が透けないよう、その奥に暗い色を敷く。
+     */
+    public static void submitTiles(PoseStack poseStack, SubmitNodeCollector collector, int light) {
+        float k = (float) VANILLA_SIZE / RESOLUTION;
+        if (fullscreen) {
+            collector.submitCustomGeometry(poseStack, RenderTypes.text(whiteTexture()),
+                (pose, vc) -> quad(vc, pose, 0f, 0f, VANILLA_SIZE, VANILLA_SIZE, 0f, 0f, 1f, 1f, -0.005f, FULLSCREEN_BACKDROP, light));
+        }
+
+        float t = 1f / MapStore.SIZE;
+        for (TileQuad q : TILES) {
+            float u0 = q.u0() * t, v0 = q.v0() * t, u1 = (q.u0() + q.x1() - q.x0()) * t, v1 = (q.v0() + q.z1() - q.z0()) * t;
+            collector.submitCustomGeometry(poseStack, RenderTypes.text(q.texture()),
+                (pose, vc) -> quad(vc, pose, q.x0() * k, q.z0() * k, q.x1() * k, q.z1() * k, u0, v0, u1, v1, -0.01f, -1, light));
+        }
+    }
+
+    /** バニラの地図の四角と同じ並び (左下・右下・右上・左上)。 */
+    private static void quad(VertexConsumer vc, PoseStack.Pose pose, float x0, float y0, float x1, float y1,
+                             float u0, float v0, float u1, float v1, float z, int color, int light) {
+        vc.addVertex(pose, x0, y1, z).setColor(color).setUv(u0, v1).setLight(light);
+        vc.addVertex(pose, x1, y1, z).setColor(color).setUv(u1, v1).setLight(light);
+        vc.addVertex(pose, x1, y0, z).setColor(color).setUv(u1, v0).setLight(light);
+        vc.addVertex(pose, x0, y0, z).setColor(color).setUv(u0, v0).setLight(light);
+    }
+
+    private static Identifier whiteTexture() {
+        if (white == null) {
+            white = new DynamicTexture(() -> "NeoMod map backdrop", 1, 1, false);
+            white.getPixels().setPixel(0, 0, 0xFFFFFFFF);
+            white.upload();
+            Minecraft.getInstance().getTextureManager().register(WHITE_ID, white);
+        }
+
+        return WHITE_ID;
+    }
+
+    /** 窓に貼る地図の一覧 (全画面の平らな地図を GUI で描く時に使う)。 */
+    static List<TileQuad> tiles() {
+        return TILES;
     }
 
     // ---- 表示 ----
@@ -191,33 +225,18 @@ public final class HeldMapView {
             dimension = dimensionKey;
             registered = null;
             registeredLevel = null;
-        }
-
-        boolean opening = texture == null;
-        if (opening) {
-            texture = new DynamicTexture(() -> "NeoMod held map", RESOLUTION, RESOLUTION, true);
-            client.getTextureManager().register(TEXTURE_ID, texture);
-            Arrays.fill(COMPOSED, (byte) 0);
+            MapTileTextures.clear();
             displayed = null;
         }
 
-        long now = System.nanoTime();
-        if (shouldRecompose(store, dimensionKey, view, now)) {
-            loadsLeft = displayed == null ? LOAD_BUDGET_FIRST : LOAD_BUDGET;
-            composeColors(store, dimensionKey, view);
-            if (opening || forceUpload || !Arrays.equals(SCRATCH, COMPOSED)) {
-                forceUpload = false;
-                System.arraycopy(SCRATCH, 0, COMPOSED, 0, SCRATCH.length);
-                uploadAll();
-            }
+        // 絵: 窓に重なる地図のテクスチャを並べる (中身が変わった地図だけ送り直す)
+        loadsLeft = displayed == null ? LOAD_BUDGET_FIRST : LOAD_BUDGET;
+        MapTileTextures.beginFrame();
+        collectTiles(store, dimensionKey, view);
+        MapTileTextures.trim();
+        displayed = view;
 
-            displayed = view;
-            displayedStamp = contentStamp(store, dimensionKey, view);
-            lastComposeNanos = now;
-            lastContentCheckNanos = now;
-        }
-
-        // 装飾 (矢印・ピン・旗) は軽いので毎フレーム。基準は「いま画面に出ている窓」
+        // 装飾 (矢印・ピン・旗)
         View shown = displayed;
         MapItemSavedData shownData = dataFor(shown.scale(), dimensionKey);
         List<MapDecoration> decorations = new ArrayList<>();
@@ -229,7 +248,7 @@ public final class HeldMapView {
         addPlayer(decorations, shown, player);
         shownData.addClientSideDecorations(decorations);
 
-        // バニラの地図として登録する (装飾と、手に持つ ItemStack の MAP_ID の行き先)。画像は MixinMapRenderer で差し替える
+        // バニラの地図として登録する (装飾と、手に持つ ItemStack の MAP_ID の行き先)。絵は MixinMapRenderer が submitTiles で描く
         if (registered != shownData || registeredLevel != level) {
             level.overrideMapData(VIRTUAL_ID, shownData);
             registered = shownData;
@@ -237,7 +256,7 @@ public final class HeldMapView {
         }
     }
 
-    /** 画面に出ている窓 (テクスチャに書いてある窓)。画面の部品の位置・クリック位置は、これを基準にする。まだ無ければ null。 */
+    /** 画面に出ている窓。画面の部品の位置・クリック位置は、これを基準にする。まだ無ければ null。 */
     static View displayedView() {
         return displayed;
     }
@@ -250,57 +269,6 @@ public final class HeldMapView {
         }
 
         return data;
-    }
-
-    /** 書き直すべきか (頻度を落とすための判定。画像の比較・書き直しはここが true のときだけ)。 */
-    private static boolean shouldRecompose(MapStore store, ResourceKey<Level> dimensionKey, View target, long now) {
-        if (displayed == null || displayed.scale() != target.scale()) {
-            return true; // 開いた直後・スケールを変えたとき
-        }
-
-        if (!target.equals(displayed)) {
-            return now - lastComposeNanos >= VIEW_REFRESH_NANOS; // 動かしている間は間引く (止まれば次のフレームで追いつく)
-        }
-
-        if (now - lastContentCheckNanos < CONTENT_REFRESH_NANOS) {
-            return false;
-        }
-
-        lastContentCheckNanos = now;
-        return contentStamp(store, dimensionKey, displayed) != displayedStamp; // 窓が同じ: 中身が変わったときだけ
-    }
-
-    /** 窓に重なる (読み込み済みの) 地図の「版」の合計。探索が進む・新しい升目が増えると変わる。画像を作らずに変化だけを調べる。 */
-    private static long contentStamp(MapStore store, ResourceKey<Level> dimensionKey, View view) {
-        int bpp = view.blocksPerPixel();
-        int span = (RESOLUTION - 1) * bpp;
-        long stamp = 0L;
-        for (int cellX = MapStore.cellOf(view.originX(), view.scale()); cellX <= MapStore.cellOf(view.originX() + span, view.scale()); cellX++) {
-            for (int cellZ = MapStore.cellOf(view.originZ(), view.scale()); cellZ <= MapStore.cellOf(view.originZ() + span, view.scale()); cellZ++) {
-                MapStore.MapRef tile = store.peek(dimensionKey, view.scale(), cellX, cellZ);
-                if (tile != null) {
-                    stamp = stamp * 31L + tile.revision + 1L;
-                } else if (store.has(dimensionKey, view.scale(), cellX, cellZ)) {
-                    stamp = stamp * 31L + 7L; // まだ読み込んでいない地図 (読み込まれたら変わる)
-                }
-            }
-        }
-
-        return stamp;
-    }
-
-    /** COMPOSED をテクスチャに反映する (バニラの MapTextureManager と同じ変換: packed id → ABGR)。 */
-    private static void uploadAll() {
-        NativeImage pixels = texture.getPixels();
-        for (int z = 0; z < RESOLUTION; z++) {
-            int row = z * RESOLUTION;
-            for (int x = 0; x < RESOLUTION; x++) {
-                int color = PALETTE[COMPOSED[row + x] & 0xFF];
-                pixels.setPixel(x, z, fullscreen && (color >>> 24) == 0 ? FULLSCREEN_BACKDROP : color);
-            }
-        }
-
-        texture.upload();
     }
 
     /** 窓に重なる升目の範囲 (両端を含む)。 */
@@ -316,11 +284,10 @@ public final class HeldMapView {
         }
     }
 
-    /** 窓の色を SCRATCH に作る (同じスケールの地図から 1 ピクセルずつ写す)。 */
-    private static void composeColors(MapStore store, ResourceKey<Level> dimensionKey, View view) {
+    /** 窓に重なる地図を TILES に並べる (読み込み済みの物と、1 フレームに loadsLeft 枚までディスクから読んだ物)。 */
+    private static void collectTiles(MapStore store, ResourceKey<Level> dimensionKey, View view) {
+        TILES.clear();
         int bpp = view.blocksPerPixel();
-        Arrays.fill(SCRATCH, (byte) 0);
-
         CellRange cells = CellRange.of(view);
         for (int cellX = cells.firstX(); cellX <= cells.lastX(); cellX++) {
             for (int cellZ = cells.firstZ(); cellZ <= cells.lastZ(); cellZ++) {
@@ -334,19 +301,13 @@ public final class HeldMapView {
                     continue;
                 }
 
-                // 窓のピクセル (i, j) ↔ 升目のピクセル (i - shiftX, j - shiftZ)。どちらも bpp の倍数なので割り切れる
+                // 窓のピクセル i ↔ 地図のピクセル i - shiftX。どちらも bpp の倍数なので割り切れる
                 int shiftX = (tile.originX() - view.originX()) / bpp;
                 int shiftZ = (tile.originZ() - view.originZ()) / bpp;
-                int iFrom = Math.max(0, shiftX);
-                int iTo = Math.min(RESOLUTION - 1, shiftX + MapStore.SIZE - 1);
-                int jFrom = Math.max(0, shiftZ);
-                int jTo = Math.min(RESOLUTION - 1, shiftZ + MapStore.SIZE - 1);
-                for (int j = jFrom; j <= jTo; j++) {
-                    int source = (j - shiftZ) * MapStore.SIZE - shiftX;
-                    int target = j * RESOLUTION;
-                    for (int i = iFrom; i <= iTo; i++) {
-                        SCRATCH[target + i] = tile.data.colors[source + i];
-                    }
+                int x0 = Math.max(0, shiftX), x1 = Math.min(RESOLUTION, shiftX + MapStore.SIZE);
+                int z0 = Math.max(0, shiftZ), z1 = Math.min(RESOLUTION, shiftZ + MapStore.SIZE);
+                if (x0 < x1 && z0 < z1) {
+                    TILES.add(new TileQuad(MapTileTextures.textureOf(tile), x0, z0, x1, z1, x0 - shiftX, z0 - shiftZ));
                 }
             }
         }
