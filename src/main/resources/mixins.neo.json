@@ -64,6 +64,7 @@
     "MixinSkullBlockRendererSkinLayer",
     "MixinSkullModelSkinLayer",
     "MixinSkullModelStateSkinLayer",
+    "MixinSpecialModelWrapperSkinLayer",
     "MixinTitleScreen",
     "MixinUnattendedCommand"
   ],

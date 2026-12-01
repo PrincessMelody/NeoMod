@@ -814,6 +814,9 @@ public final class WorldMapScreen extends Screen {
     }
 
     private void updatePinPanel() {
+        if (nameBox == null) {
+            return; // init() より前に tick() が来ることがある (画面を開いた直後など)。部品ができてから init() の最後で呼ばれる
+        }
         boolean has = selected != null;
         nameBox.visible = has;
         nameBox.active = has;
