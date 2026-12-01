@@ -59,6 +59,7 @@
     "MixinPlayerHeadSpecialRendererSkinLayer",
     "MixinPlayerModelSkinLayer",
     "MixinReloadableResourceManager",
+    "MixinItemModelResolver",
     "MixinScreen",
     "MixinSkullBlockRenderStateSkinLayer",
     "MixinSkullBlockRendererSkinLayer",

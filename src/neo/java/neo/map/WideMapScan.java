@@ -94,17 +94,27 @@ final class WideMapScan {
      * マルチなら MOD を入れたサーバーで自分の権限がゲームマスター以上。設定は無く、条件が合えば自動でマップ画面にボタンが出る。
      */
     static boolean available(Minecraft client) {
+        return unavailableReason(client) == null;
+    }
+
+    /** 使えない理由 (言語ファイルのキー)。使えるときは null。ボタンを灰色で出して、ツールチップに理由を書く。 */
+    static @Nullable String unavailableReason(Minecraft client) {
         if (!ModManagerConfig.WORLD_MAP.getValue() || client.player == null) {
-            return false;
+            return "neo.map.scan.unavailable.disabled";
         }
 
         MinecraftServer server = client.getSingleplayerServer();
         if (server != null) {
-            return server.getWorldData().isAllowCommands();
+            // ワールドの「コマンドの使用」が ON か、LAN に公開した時に「コマンドの使用」を ON にした (自分に権限がある) とき
+            return server.getWorldData().isAllowCommands() || PermissionGate.allowed(client.player) ? null : "neo.map.scan.unavailable.commands";
         }
 
         ClientPacketListener connection = client.getConnection();
-        return connection != null && connection == supportingConnection && PermissionGate.allowed(client.player);
+        if (connection == null || connection != supportingConnection) {
+            return "neo.map.scan.unavailable.server_mod"; // サーバーに NeoMod が無い (使えるという合図が来ていない)
+        }
+
+        return PermissionGate.allowed(client.player) ? null : "neo.map.scan.unavailable.permission";
     }
 
     /** 画面に出す進み具合。何も実行していない / 実行したことがないときは null。 */
@@ -233,9 +243,9 @@ final class WideMapScan {
 
     // ---- サーバーから (クライアントスレッド) ----
 
-    static void onStatus(WideScanStatusPayload payload) {
+    static void onStatus(WideScanStatusPayload payload, ClientPacketListener from) {
         if (payload.kind() == WideScanStatusPayload.HELLO) {
-            supportingConnection = Minecraft.getInstance().getConnection();
+            supportingConnection = from; // 受け取った接続そのもの (Minecraft#getConnection は参加の途中だとまだ無いことがある)
             return;
         }
 

@@ -60,6 +60,9 @@ public class ModManagerConfig {
     /** ランダムエンティティの絵: リソースパックの optifine/random/entity/ (OptiFine と同じ書き方) で、名前の付いた生き物などの本体の絵を差し替える。名前の条件とランダムだけ (neo.entitytex)。 */
     public static final BooleanConfigOption RANDOM_ENTITY_TEXTURES = new BooleanConfigOption("random_entity_textures", true);
 
+    /** カスタムアイテムテクスチャ互換: リソースパックの optifine/cit/ (OptiFine と同じ書き方) で、名前などの条件でアイテムの絵を差し替える (neo.cit)。 */
+    public static final BooleanConfigOption CUSTOM_ITEM_TEXTURES = new BooleanConfigOption("custom_item_textures", true);
+
     /** エンティティ移動の補間方式。 */
     public static final EnumConfigOption<InterpolationMode> ENTITY_INTERPOLATION = new EnumConfigOption<>("entity_interpolation",InterpolationMode.VANILLA);
 

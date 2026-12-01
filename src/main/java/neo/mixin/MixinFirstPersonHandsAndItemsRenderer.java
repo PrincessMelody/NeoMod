@@ -12,14 +12,25 @@ import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.world.entity.HumanoidArm;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
  * ワールドマップ: 両手持ちの地図の傾き (視線の上下で変わる) を 0 にして、地図を常に正面に向ける。
  * こうすると地図の画面上の位置が一定になり、地図の上のクリック位置を計算できる (HandMapGeometry)。
  * 全画面のときは、地図の下地 (紙の枠 + チェッカー) と、両腕も描かない (地図の画像だけを描く)。
+ * 地図 (紙・絵・アイコン) は、夜や洞窟の暗さに関係なく、いつも最大の明るさで描く (暗いと読めないため)。
  */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class MixinFirstPersonHandsAndItemsRenderer {
+    /** 光の最大値 (ブロック光 15・空の光 15。バニラの LightTexture.FULL_BRIGHT と同じ値)。 */
+    private static final int FULL_BRIGHT = 0xF000F0;
+
+    @ModifyVariable(
+        method = "renderMap(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/world/item/ItemStack;ZLnet/minecraft/client/renderer/state/level/FirstPersonHandsAndItemsRenderState;)V",
+        at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 1)
+    private int neo$brightMap(int light) {
+        return HeldMapView.isActive() ? FULL_BRIGHT : light;
+    }
     @ModifyReturnValue(method = "calculateMapTilt(F)F", at = @At("RETURN"), require = 1)
     private float neo$flatMap(float tilt) {
         return HeldMapView.isActive() ? 0.0F : tilt;

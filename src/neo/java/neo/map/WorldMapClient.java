@@ -235,8 +235,8 @@ public final class WorldMapClient {
         UPDATER.reset();
     }
 
-    public static void onWideScanStatus(WideScanStatusPayload payload) {
-        WideMapScan.onStatus(payload);
+    public static void onWideScanStatus(WideScanStatusPayload payload, net.minecraft.client.multiplayer.ClientPacketListener from) {
+        WideMapScan.onStatus(payload, from);
     }
 
     public static void onWideScanCell(WideScanCellPayload payload) {

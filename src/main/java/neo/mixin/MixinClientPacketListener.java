@@ -30,7 +30,7 @@ public abstract class MixinClientPacketListener {
             WorldMapClient.onStructureMarkers(structures);
             ci.cancel();
         } else if (payload instanceof WideScanStatusPayload status) {
-            WorldMapClient.onWideScanStatus(status);
+            WorldMapClient.onWideScanStatus(status, (ClientPacketListener) (Object) this);
             ci.cancel();
         } else if (payload instanceof WideScanCellPayload cell) {
             WorldMapClient.onWideScanCell(cell);

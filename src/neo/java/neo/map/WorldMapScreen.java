@@ -181,13 +181,10 @@ public final class WorldMapScreen extends Screen {
         deleteButton = addRenderableWidget(Button.builder(Component.translatable("neo.map.delete"), button -> deleteSelected())
             .pos(right, y + 110).size(panelWidth, 20).build());
 
-        // 広域スキャン (シングルで、そのワールドのコマンドの使用 (チート) が ON のときだけ。設定は無く自動で出る): ボタン 1 つ。いま表示している範囲を対象にする
-        scanButton = null;
+        // 広域スキャン: ボタン 1 つ (いま表示している範囲が対象)。使えない時も灰色で出し、ツールチップに理由を書く
         scanTooltipText = "";
-        if (WideMapScan.available(minecraft)) {
-            scanButton = addRenderableWidget(Button.builder(scanLabel(), button -> toggleScan())
-                .pos(left, SCAN_TOP).size(panelWidth, 20).build());
-        }
+        scanButton = addRenderableWidget(Button.builder(scanLabel(), button -> toggleScan())
+            .pos(left, SCAN_TOP).size(panelWidth, 20).build());
 
         updatePinPanel();
     }
@@ -272,8 +269,14 @@ public final class WorldMapScreen extends Screen {
         }
 
         scanButton.setMessage(scanLabel());
+        String reason = WideMapScan.running() ? null : WideMapScan.unavailableReason(minecraft);
+        scanButton.active = reason == null;
         Component text;
-        if (WideMapScan.running()) {
+        if (reason != null) {
+            text = lines(
+                Component.translatable("neo.map.scan.tooltip.title"),
+                Component.translatable(reason).withStyle(ChatFormatting.RED));
+        } else if (WideMapScan.running()) {
             Component status = WideMapScan.status();
             text = status == null ? Component.empty() : Component.translatable("neo.map.scan.tooltip.running", status);
         } else {
