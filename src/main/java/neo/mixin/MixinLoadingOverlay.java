@@ -76,10 +76,10 @@ public abstract class MixinLoadingOverlay {
     )
     private void neo$skipLogo(
             GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v,
-            int width, int height, int regionWidth, int regionHeight, int textureWidth, int textureHeight,
+            int width, int height, int regionWidth, int regionHeight, int textureWidth, int textureHeight, int color,
             Operation<Void> original) {
         if (!LoadingScreens.isHidden()) {
-            original.call(graphics, pipeline, texture, x, y, u, v, width, height, regionWidth, regionHeight, textureWidth, textureHeight);
+            original.call(graphics, pipeline, texture, x, y, u, v, width, height, regionWidth, regionHeight, textureWidth, textureHeight, color);
         }
     }
 
