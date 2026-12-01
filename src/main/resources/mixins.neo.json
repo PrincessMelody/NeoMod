@@ -23,6 +23,7 @@
     "MixinAdvancementWidget",
     "MixinAdvancementsScreen",
     "MixinAdvancementsScreenSwitch",
+    "MixinArrowRendererRandomTexture",
     "MixinAvatarRendererSkinLayer",
     "MixinBookViewScreenSwitch",
     "MixinCameraCinematic",
