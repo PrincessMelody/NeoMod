@@ -69,6 +69,8 @@
     "MixinSkullModelSkinLayer",
     "MixinSkullModelStateSkinLayer",
     "MixinSpecialModelWrapperSkinLayer",
+    "MixinThrownTridentRenderState",
+    "MixinThrownTridentRenderer",
     "MixinTitleScreen",
     "MixinUnattendedCommand"
   ],

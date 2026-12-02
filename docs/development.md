@@ -90,7 +90,7 @@ Mod 名・概要の翻訳は、バニラの言語設定 (いま選んでいる�
 | AFK シネマティック (`afk_cinematic_idle`) | **3 分** | **この時間キー・マウスの操作をしない**と、カメラが映画のようにプレイヤーの周りを動く。何か操作すると止まる (下の「AFK シネマティック」)。スライダーで **0 (オフ)・10 秒単位で 10 秒〜10 分**。`options.txt` の `neo_afk_cinematic_idle` 行には、10 秒を 1 とした整数で書く (既定 18 = 3 分。既定のままなら行は作らない) |
 | 旧版の騎乗位置 (`legacy_ride_position`) | **ON** | ゾンビ・スケルトン・ウィッチ・エンダーマンに乗ったときの高さを 1.10.2 に合わせる。Mod を入れた専用サーバーでは常に ON、参加者はサーバーに従う (下の「旧版の騎乗位置」) |
 | ランダムエンティティ互換 (`random_entity_textures`) | ON | リソースパックの `optifine/random/entity/` で、名前の付いた生き物・矢の本体の絵を差し替える (OptiFine と同じ書き方。nbt 以外の条件に対応) |
-| カスタムアイテムテクスチャ互換 (`custom_item_textures`) | ON | リソースパックの `optifine/cit/` で、名前・種類・個数・耐久値の条件でアイテムの絵を差し替える (OptiFine と同じ書き方。type=item だけ。エンチャントなどの条件は未対応) |
+| カスタムアイテムテクスチャ互換 (`custom_item_textures`) | ON | リソースパックの `optifine/cit/` で、名前・種類・個数・耐久値の条件でアイテムの絵を差し替える (OptiFine と同じ書き方。type=item だけ。エンチャントなどの条件は未対応)。投げたトライデントの名前が品の見た目 (item_model) の名前なら、その見た目で描く |
 | 読み込み画面を非表示 (`hide_loading_screen`) | ON | 起動・リソース再読み込みの LoadingOverlay と、ワールド読み込み画面 (LevelLoadingScreen) の描画だけを止める (下の「読み込み画面の非表示」) |
 
 キー割り当ては最小限です: **ワールドマップ** (`key.neo.map`、既定 **M**)、**NeoMods の設定画面を開く** (`key.modmenu.open_menu`、既定は JIS 配列の **@** キー = GLFW の `KEY_LBRACKET` (US 配列では `[` の位置)、カテゴリは「NeoMod」。すでに `options.txt` にこのキーの割り当てが保存されている場合は、その値が優先される) と **スポナーの「最寄りのみ表示」切り替え** (`key.spawnerinfo.cycle_spawner`、既定は未割り当て。押した瞬間の最寄りスポナーを選ぶ操作なので設定にできない)。発光・範囲球・文字表示のキーは廃止し、設定に移しました。
@@ -278,6 +278,7 @@ Mod 一覧の**設定ボタン (各 Mod の設定画面を開く) と、行に�
 
 ## カスタムアイテムテクスチャ互換 (既定 ON)
 `neo.cit` + `MixinItemModelResolver` / `MixinReloadableResourceManager`。OptiFine の CIT (Custom Item Textures) と同じ書き方のリソースパックで、アイテムの絵を条件で差し替えます。
+- 投げたトライデント (`neo.cit.ThrownItemModels` + `MixinThrownTridentRenderer` / `MixinThrownTridentRenderState`): 投げたトライデントの品はクライアントへ送られないので、データパックなどがトライデントの名前 (CustomName) を品の見た目の名前 (例 `tw:f1_copper_spear`) にしておくと、トライデントの形の代わりにその見た目 (表示の場所 NONE) で描く。名前が無い・その見た目が無い時はバニラのまま。見た目のモデルは TridentModel と同じ座標 (柄は y 2〜27、穂先は y の小さい側。トライデントの定義と同じ transformation scale 1,-1,-1 を掛ける) で作る
 - 置き方: `optifine/cit/` の下 (フォルダは自由) に `.properties` と png。`type=item` (省略可)・`items=` が必須。絵は `texture=` (省略時は `.properties` と同じ名前。`./x`・フォルダからの相対・`名前空間:パス` も可)、または `model=` (名前空間つきか `item/` で始まる既存のモデルだけ)
 - 条件: `nbt.display.Name` / `components.custom_name` (完全一致・`pattern:`・`ipattern:`・`regex:`・`iregex:`・先頭の `!`)・`stackSize`・`damage` (値・範囲・`%`)。合うルールが複数あれば `weight` の大きい物
 - 仕組み: リソースの再読み込みの初めに、読む予定のパックから `.properties` と絵を集め、名前空間 `neo_cit` の小さなパック (アイテムの定義・`item/generated` のモデル・絵) を最後に足す。描く時はアイテムのモデルの名前だけを差し替えるので、絵はバニラのアイテムのアトラスに入る
