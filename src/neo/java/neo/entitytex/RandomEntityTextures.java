@@ -1,9 +1,6 @@
 package neo.entitytex;
 
 import java.io.InputStream;
-import java.io.Reader;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +12,7 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import neo.menu.config.ModManagerConfig;
+import neo.util.PropertiesText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
@@ -101,9 +99,8 @@ public final class RandomEntityTextures {
         if (props.isEmpty()) {
             return textures.size() > 1 ? Optional.of(new Config(textures, List.of())) : Optional.empty();
         }
-        try (InputStream in = props.get().open(); Reader reader = new InputStreamReader(in, StandardCharsets.ISO_8859_1)) {
-            Properties p = new Properties();
-            p.load(reader);
+        try (InputStream in = props.get().open()) {
+            Properties p = PropertiesText.load(in);
             List<Rule> rules = Rule.parseAll(p, textures.size(), base);
             return rules.isEmpty() ? Optional.empty() : Optional.of(new Config(textures, rules));
         } catch (Exception e) {

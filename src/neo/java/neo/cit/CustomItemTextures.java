@@ -2,8 +2,6 @@ package neo.cit;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,6 +14,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import neo.menu.config.ModManagerConfig;
+import neo.util.PropertiesText;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -118,9 +117,9 @@ public final class CustomItemTextures {
     }
 
     private static Rule parse(Identifier propsId, IoSupplier<InputStream> io, List<PackResources> packs, Map<String, byte[]> files, int index) {
-        Properties p = new Properties();
-        try (InputStream in = io.get(); Reader r = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-            p.load(r);
+        Properties p;
+        try (InputStream in = io.get()) {
+            p = PropertiesText.load(in);
         } catch (Exception e) {
             LOGGER.warn("[NeoMods] {} を読めない", propsId, e);
             return null;

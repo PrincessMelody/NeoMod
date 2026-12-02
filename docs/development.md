@@ -270,6 +270,7 @@ Mod 一覧の**設定ボタン (各 Mod の設定画面を開く) と、行に�
 ## ランダムエンティティ互換 (既定 ON)
 `neo.entitytex` + `MixinEntityRenderState` / `MixinEntityRendererRandomTexture` / `MixinLivingEntityRendererRandomTexture` / `MixinArrowRendererRandomTexture` / `MixinReloadableResourceManager`。OptiFine のランダムエンティティと同じ書き方のリソースパックで、生き物の本体の絵と、矢 (ふつうの矢・効果付きの矢・光の矢。元の絵は `textures/entity/projectiles/arrow.png` など) の絵を差し替えます (OptiFine・Entity Texture Features 用のパックがそのまま使える範囲)。矢は名前 (`name.N`) と個体の ID で選びます。矢には生き物の状態が無いので、生き物の状態の条件 (`health`・`baby` など) は合いません。
 - 置き方: 元の絵 `textures/entity/creeper/creeper.png` に対して、`optifine/random/entity/creeper/creeper2.png`・`creeper3.png`… (名前が数字で終わる絵は `xxx.2.png`)。ルールは `optifine/random/entity/creeper/creeper.properties`
+- 文字コード: `.properties` は `neo.util.PropertiesText` で読む (CIT と共通)。UTF-8 なら日本語をそのまま書ける (`name.1=§eゴールド`)。UTF-8 として壊れているファイルは OptiFine と同じ ISO-8859-1 で読み直す。`\uXXXX` の書き方もそのまま使える。ただし OptiFine 本体は ISO-8859-1 で読むので、OptiFine でも使うパックでは `\uXXXX` で書く
 - 対応する項目: `textures.<n>` (または `skins.<n>`)・`weights.<n>`・`name.<n>` (完全一致・`pattern:`・`ipattern:`・`regex:`・`iregex:`・先頭の `!` で否定)・`biomes`・`heights` (旧 `minHeight`/`maxHeight`。負の数は括弧)・`baby`・`health` (値・範囲・`%`)・`moonPhase`・`dayTime`・`weather`・`sizes` (スライム・マグマキューブは 0 = 小、ファントム)・`professions` (レベル指定つき)・`colors` (旧 `collarColors`。オオカミ・ネコの首輪、ヒツジの毛)・`blocks` (足元のブロック。状態は見ない)。上から順に見て最初に合ったルールを使い、どれにも合わなければ元の絵。`.properties` が無ければ置いてある番号の絵から選ぶ
 - 選び方: 複数の候補からは、個体の ID から決まる 1 つを選ぶ (同じ個体はいつも同じ絵)。名前は描画のたびに見るので、名前を付け替えるとすぐ変わる。名前以外の条件は、OptiFine と同じくその個体を初めて見た時の状態で決める (`EntityConditions`。見なくなって 2 分で捨てる)
 - 対応しないもの: `nbt` (これを持つルールは使わない)、ラマ・シュルカー・ベッドの色。目・重ね絵などの重ねて描く部分、生き物以外、`optifine/mob/` (旧 Random Mobs の置き場)、`wolf.properties` を `wolf_tame` などの変種に使う規則
@@ -281,6 +282,7 @@ Mod 一覧の**設定ボタン (各 Mod の設定画面を開く) と、行に�
 - 投げたトライデント (`neo.cit.ThrownItemModels` + `MixinThrownTridentRenderer` / `MixinThrownTridentRenderState`): 投げたトライデントの品はクライアントへ送られないので、データパックなどがトライデントの名前 (CustomName) を品の見た目の名前 (例 `tw:f1_copper_spear`) にしておくと、トライデントの形の代わりにその見た目 (表示の場所 NONE) で描く。名前が無い・その見た目が無い時はバニラのまま。見た目のモデルは TridentModel と同じ座標 (柄は y 2〜27、穂先は y の小さい側。トライデントの定義と同じ transformation scale 1,-1,-1 を掛ける) で作る
 - 置き方: `optifine/cit/` の下 (フォルダは自由) に `.properties` と png。`type=item` (省略可)・`items=` が必須。絵は `texture=` (省略時は `.properties` と同じ名前。`./x`・フォルダからの相対・`名前空間:パス` も可)、または `model=` (名前空間つきか `item/` で始まる既存のモデルだけ)
 - 条件: `nbt.display.Name` / `components.custom_name` (完全一致・`pattern:`・`ipattern:`・`regex:`・`iregex:`・先頭の `!`)・`stackSize`・`damage` (値・範囲・`%`)。合うルールが複数あれば `weight` の大きい物
+- 文字コード: ランダムエンティティ互換と同じ (`neo.util.PropertiesText`)。UTF-8 なら `nbt.display.Name=§e§nゴールドキャロット` のように日本語をそのまま書ける。`\uXXXX`・ISO-8859-1 のファイルも読める
 - 仕組み: リソースの再読み込みの初めに、読む予定のパックから `.properties` と絵を集め、名前空間 `neo_cit` の小さなパック (アイテムの定義・`item/generated` のモデル・絵) を最後に足す。描く時はアイテムのモデルの名前だけを差し替えるので、絵はバニラのアイテムのアトラスに入る
 - 対応しないもの: `type=item` 以外 (防具・エリトラ・エンチャントの光)、`enchantments`・`hand`・名前以外の `nbt` / `components` の条件 (これを持つルールは使わない)、状態ごとの絵 (`texture.<名前>`)
 - 負荷: OFF のときはパックを調べず、描画では設定を 1 回引くだけ。OFF の間に再読み込みがあった場合は、ON に戻した時に 1 回だけ再読み込みする。ON のときは、アイテムの種類ごとのルールだけを描画のたびに照らす
