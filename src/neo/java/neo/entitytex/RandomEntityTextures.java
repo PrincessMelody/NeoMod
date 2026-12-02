@@ -12,6 +12,7 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import neo.menu.config.ModManagerConfig;
+import neo.util.NameFile;
 import neo.util.PropertiesText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -30,6 +31,8 @@ import org.slf4j.LoggerFactory;
  *   textures.2=3-5      weights.2=1 1 2       (複数あれば、個体の ID から決まった1つを選ぶ)
  * </pre>
  * .properties が無ければ、置いてある番号の絵 (1 番を含む) から、個体の ID で1つ選ぶ。
+ * 名前の画像 optifine/random/entity/creeper/creeper/pinky.png を置けば、.properties が無くても名前「Pinky」の個体はその絵になる
+ * (.properties のルールに合わなかった時に見る。日本語などファイル名に使えない文字の名前は .properties で書く)。
  * 名前以外の条件 (biomes・heights・baby・health・moonPhase・dayTime・weather・sizes・professions・colors・blocks) は、その個体を初めて見た時の状態 ({@link EntityConditions}) で比べる。
  * nbt を持つルールは対応していないので使わない。
  */
@@ -95,18 +98,34 @@ public final class RandomEntityTextures {
             if (resources.getResource(alt).isEmpty()) break;
             textures.add(alt);
         }
+        Map<String, Identifier> names = loadNames(resources, base, stem);
         Optional<Resource> props = resources.getResource(base.withPath(stem + ".properties"));
         if (props.isEmpty()) {
-            return textures.size() > 1 ? Optional.of(new Config(textures, List.of())) : Optional.empty();
+            return textures.size() > 1 || !names.isEmpty() ? Optional.of(new Config(textures, List.of(), names)) : Optional.empty();
         }
         try (InputStream in = props.get().open()) {
             Properties p = PropertiesText.load(in);
             List<Rule> rules = Rule.parseAll(p, textures.size(), base);
-            return rules.isEmpty() ? Optional.empty() : Optional.of(new Config(textures, rules));
+            return rules.isEmpty() && names.isEmpty() ? Optional.empty() : Optional.of(new Config(textures, rules, names));
         } catch (Exception e) {
             LOGGER.warn("[NeoMods] {} を読めない", stem + ".properties", e);
-            return Optional.empty();
+            return names.isEmpty() ? Optional.empty() : Optional.of(new Config(textures, List.of(), names));
         }
+    }
+
+    /**
+     * 名前の画像: 元の絵と同じ名前のフォルダの下の png (optifine/random/entity/creeper/creeper/pinky.png → 名前「Pinky」)。
+     * 名前からファイル名への変え方は {@link NameFile#key}。その下のフォルダ・名前の形にならないファイル名は使わない。
+     */
+    private static Map<String, Identifier> loadNames(ResourceManager resources, Identifier base, String stem) {
+        String dir = stem + "/";
+        Map<String, Identifier> names = new java.util.HashMap<>();
+        for (Identifier id : resources.listResources(stem, f -> f.getPath().endsWith(".png")).keySet()) {
+            if (!id.getNamespace().equals(base.getNamespace()) || !id.getPath().startsWith(dir)) continue;
+            String name = id.getPath().substring(dir.length(), id.getPath().length() - ".png".length());
+            if (name.indexOf('/') < 0 && name.equals(NameFile.key(name))) names.put(name, id);
+        }
+        return names.isEmpty() ? Map.of() : names;
     }
 
     /** 個体の ID から決まる 0 以上 bound 未満の数 (同じ個体はいつも同じ絵になる)。 */
@@ -118,14 +137,20 @@ public final class RandomEntityTextures {
         return (int) Math.floorMod(h, (long) bound);
     }
 
-    private record Config(List<Identifier> textures, List<Rule> rules) {
+    /** 優先順: .properties のルール → 名前の画像 → (.properties が無い時) 番号の絵からランダム → 元の絵。 */
+    private record Config(List<Identifier> textures, List<Rule> rules, Map<String, Identifier> names) {
         Identifier choose(String name, EntityConditions conditions, UUID id) {
-            if (rules.isEmpty()) return textures.get(pick(id, 0, textures.size()));
             for (Rule rule : rules) {
                 if (!rule.matches(name, conditions)) continue;
                 int index = rule.pickIndex(id);
                 return index >= 1 && index <= textures.size() ? textures.get(index - 1) : null;
             }
+            if (!names.isEmpty() && name != null) {
+                String key = NameFile.key(name);
+                Identifier byName = key != null ? names.get(key) : null;
+                if (byName != null) return byName;
+            }
+            if (rules.isEmpty() && textures.size() > 1) return textures.get(pick(id, 0, textures.size()));
             return null;
         }
     }

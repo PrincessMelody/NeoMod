@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import neo.menu.config.ModManagerConfig;
+import neo.util.NameFile;
 import neo.util.PropertiesText;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -38,6 +39,12 @@ import org.slf4j.LoggerFactory;
  *   nbt.display.Name=ipattern:*fire*   (components.custom_name= も同じ。pattern:・ipattern:・regex:・iregex:・先頭の !)
  *   stackSize=1-16  damage=0-50 または 50%  weight=10 (合う物が複数なら weight の大きい物)
  * </pre>
+ * .properties が無くても、名前の画像を置けば名前で差し替える (.properties のルールに合わなかった時に見る)。
+ * <pre>
+ *   optifine/cit/names/fire_sword.png                 名前が「Fire Sword」のどのアイテムにも効く
+ *   optifine/cit/names/diamond_sword/fire_sword.png   ダイヤの剣だけ (こちらが先)
+ * </pre>
+ * 名前からファイル名への変え方は {@link NameFile#key}。日本語などパックのファイル名に使えない文字の名前は、.properties で書く。
  * リソースの再読み込みの初めに、読む予定のパックから .properties と絵を集め、「neo_cit」の名前空間の小さなパック
  * (アイテムの定義・モデル・絵) を作って最後に足す。描く時はアイテムのモデルの名前だけを差し替える。
  * enchantments・hand・ほかの nbt/components の条件を持つルールは使わない。
@@ -47,7 +54,11 @@ public final class CustomItemTextures {
     static final String NS = "neo_cit";
     private static final String[] UNSUPPORTED = {"enchantments", "enchantmentIDs", "enchantmentLevels", "hand", "nbt.", "components."};
 
+    private static final String NAMES_DIR = "optifine/cit/names/";
+
     private static volatile Map<Identifier, List<Rule>> rulesByItem = Map.of();
+    /** 名前の画像 (optifine/cit/names/)。キーは「アイテムの ID|名前」か「|名前」(どのアイテムにも効く)。値はアイテムの定義の名前。 */
+    private static volatile Map<String, Identifier> nameModels = Map.of();
     /** OFF の間に再読み込みがあった (パックを作っていない)。ON に戻した時に1回だけ再読み込みする。 */
     private static volatile boolean skippedWhileOff;
 
@@ -57,6 +68,7 @@ public final class CustomItemTextures {
     public static Identifier modelFor(ItemStack stack, Identifier original) {
         if (!ModManagerConfig.CUSTOM_ITEM_TEXTURES.getValue()) {
             if (!rulesByItem.isEmpty()) rulesByItem = Map.of(); // OFF にしたら溜めた物を捨てる (P-42)
+            if (!nameModels.isEmpty()) nameModels = Map.of();
             return original;
         }
         if (skippedWhileOff) {
@@ -65,36 +77,67 @@ public final class CustomItemTextures {
             return original;
         }
         if (original == null || stack.isEmpty()) return original;
-        List<Rule> rules = rulesByItem.get(BuiltInRegistries.ITEM.getKey(stack.getItem()));
-        if (rules == null) return original;
+        Identifier item = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        List<Rule> rules = rulesByItem.get(item);
+        Map<String, Identifier> names = nameModels;
+        if (rules == null && names.isEmpty()) return original;
         Component custom = stack.getCustomName();
         String name = custom != null ? custom.getString() : null;
-        for (Rule r : rules) { // weight の大きい順に並べてある
-            if (r.matches(stack, name)) return r.model;
+        if (rules != null) {
+            for (Rule r : rules) { // weight の大きい順に並べてある
+                if (r.matches(stack, name)) return r.model;
+            }
         }
-        return original;
+        // .properties のルールに合わなければ、名前の画像 (アイテムを決めた物 → どのアイテムにも効く物)
+        if (name == null || names.isEmpty()) return original;
+        String key = NameFile.key(name);
+        if (key == null) return original;
+        Identifier byName = names.get(item + "|" + key);
+        if (byName == null) byName = names.get("|" + key);
+        return byName != null ? byName : original;
     }
 
     /** リソースの再読み込みの初め (neo.mixin.MixinReloadableResourceManager)。差し替えのパックを足した一覧を返す。 */
     public static List<PackResources> withGeneratedPack(List<PackResources> packs) {
         if (!ModManagerConfig.CUSTOM_ITEM_TEXTURES.getValue()) { // OFF の間はパックを調べない (P-42)
             rulesByItem = Map.of();
+            nameModels = Map.of();
             skippedWhileOff = true;
             return packs;
         }
         skippedWhileOff = false;
         Map<Identifier, List<Rule>> byItem = new HashMap<>();
+        Map<String, Identifier> byName = new HashMap<>();
         Map<String, byte[]> files = new HashMap<>();
         try {
-            // 後のパックほど優先 (同じ名前の .properties は上書き)
+            // 後のパックほど優先 (同じ名前の .properties・名前の画像は上書き)
             Map<Identifier, IoSupplier<InputStream>> props = new LinkedHashMap<>();
+            Map<String, IoSupplier<InputStream>> namePngs = new LinkedHashMap<>();
             for (PackResources pack : packs) {
                 for (String ns : pack.getNamespaces(PackType.CLIENT_RESOURCES)) {
                     pack.listResources(PackType.CLIENT_RESOURCES, ns, "optifine/cit", (id, io) -> {
-                        if (id.getPath().endsWith(".properties")) props.put(id, io);
+                        String path = id.getPath();
+                        if (path.endsWith(".properties")) props.put(id, io);
+                        else if (path.startsWith(NAMES_DIR) && path.endsWith(".png")) {
+                            String key = nameKey(id);
+                            if (key != null) namePngs.put(key, io);
+                        }
                     });
                 }
             }
+            int named = 0;
+            for (Map.Entry<String, IoSupplier<InputStream>> e : namePngs.entrySet()) {
+                byte[] png;
+                try (InputStream in = e.getValue().get()) {
+                    png = in.readAllBytes();
+                } catch (Exception ex) {
+                    LOGGER.warn("[NeoMods] 名前の画像 {} を読めない", e.getKey(), ex);
+                    continue;
+                }
+                byName.put(e.getKey(), addTextureModel(files, "n" + named, png));
+                named++;
+            }
+            if (named > 0) LOGGER.info("[NeoMods] カスタムアイテムテクスチャ (名前の画像): {} 件", named);
             int n = 0;
             for (Map.Entry<Identifier, IoSupplier<InputStream>> e : props.entrySet()) {
                 Rule rule = parse(e.getKey(), e.getValue(), packs, files, n);
@@ -107,9 +150,11 @@ public final class CustomItemTextures {
         } catch (Exception ex) {
             LOGGER.warn("[NeoMods] カスタムアイテムテクスチャの読み込みに失敗", ex);
             byItem.clear();
+            byName.clear();
             files.clear();
         }
         rulesByItem = byItem;
+        nameModels = byName;
         if (files.isEmpty()) return packs;
         List<PackResources> out = new ArrayList<>(packs);
         out.add(new GeneratedPack(files));
@@ -147,11 +192,11 @@ public final class CustomItemTextures {
         if (items.isEmpty()) return null;
 
         String key = "r" + index;
-        Identifier model;
         String modelProp = p.getProperty("model");
         if (modelProp != null && (modelProp.contains(":") || modelProp.startsWith("item/"))) {
-            model = Identifier.tryParse(modelProp.contains(":") ? modelProp.trim() : "minecraft:" + modelProp.trim());
+            Identifier model = Identifier.tryParse(modelProp.contains(":") ? modelProp.trim() : "minecraft:" + modelProp.trim());
             if (model == null) return null;
+            putItemDefinition(files, key, model);
         } else {
             Identifier texId = resolveTexture(propsId.getNamespace(), dir, p.getProperty("texture", stem).trim());
             byte[] png = read(packs, texId);
@@ -159,11 +204,8 @@ public final class CustomItemTextures {
                 LOGGER.info("[NeoMods] {} の絵 {} が無い", propsId, texId);
                 return null;
             }
-            files.put("textures/item/" + key + ".png", png);
-            files.put("models/item/" + key + ".json", ("{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"" + NS + ":item/" + key + "\"}}").getBytes(StandardCharsets.UTF_8));
-            model = Identifier.fromNamespaceAndPath(NS, "item/" + key);
+            addTextureModel(files, key, png);
         }
-        files.put("items/" + key + ".json", ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + model + "\"}}").getBytes(StandardCharsets.UTF_8));
 
         String nameRaw = p.getProperty("nbt.display.Name", p.getProperty("components.custom_name", p.getProperty("components.minecraft:custom_name")));
         int weight = 0;
@@ -174,6 +216,35 @@ public final class CustomItemTextures {
         return new Rule(items, Identifier.fromNamespaceAndPath(NS, key), weight,
             nameRaw != null ? NameMatcher.parse(nameRaw) : null,
             Range.parse(p.getProperty("stackSize")), Range.parse(p.getProperty("damage")));
+    }
+
+    /** 絵 1 枚から、平らなアイテムのモデルとアイテムの定義を作る。アイテムの定義の名前を返す。 */
+    private static Identifier addTextureModel(Map<String, byte[]> files, String key, byte[] png) {
+        files.put("textures/item/" + key + ".png", png);
+        files.put("models/item/" + key + ".json", ("{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"" + NS + ":item/" + key + "\"}}").getBytes(StandardCharsets.UTF_8));
+        return putItemDefinition(files, key, Identifier.fromNamespaceAndPath(NS, "item/" + key));
+    }
+
+    private static Identifier putItemDefinition(Map<String, byte[]> files, String key, Identifier model) {
+        files.put("items/" + key + ".json", ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + model + "\"}}").getBytes(StandardCharsets.UTF_8));
+        return Identifier.fromNamespaceAndPath(NS, key);
+    }
+
+    /**
+     * 名前の画像のパスから、照らす時のキーを作る。
+     * optifine/cit/names/fire_sword.png → 「|fire_sword」(どのアイテムにも効く)、
+     * optifine/cit/names/diamond_sword/fire_sword.png → 「minecraft:diamond_sword|fire_sword」(名前空間はパックのフォルダの物)。
+     * それより深いフォルダ・名前の形にならないファイル名は使わない。
+     */
+    static String nameKey(Identifier id) {
+        String rel = id.getPath().substring(NAMES_DIR.length(), id.getPath().length() - ".png".length());
+        int slash = rel.indexOf('/');
+        String item = slash < 0 ? "" : rel.substring(0, slash);
+        String name = slash < 0 ? rel : rel.substring(slash + 1);
+        if (name.indexOf('/') >= 0 || !name.equals(NameFile.key(name))) return null;
+        if (item.isEmpty()) return "|" + name;
+        Identifier itemId = Identifier.tryBuild(id.getNamespace(), item);
+        return itemId == null ? null : itemId + "|" + name;
     }
 
     private static Identifier resolveTexture(String ns, String dir, String tex) {
