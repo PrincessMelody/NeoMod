@@ -38,7 +38,7 @@ public abstract class MixinThrownTridentRenderer {
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/projectile/arrow/ThrownTrident;Lnet/minecraft/client/renderer/entity/state/ThrownTridentRenderState;F)V",
         at = @At("TAIL"), require = 1)
     private void neo$extract(ThrownTrident entity, ThrownTridentRenderState state, float partialTick, CallbackInfo ci) {
-        ThrownItemModels.extract(entity, ((ItemHoldingRenderState) state).neo$item(), neo$resolver);
+        ThrownItemModels.extract(entity, (ItemHoldingRenderState) state, neo$resolver);
     }
 
     @WrapOperation(method = "submit(Lnet/minecraft/client/renderer/entity/state/ThrownTridentRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",

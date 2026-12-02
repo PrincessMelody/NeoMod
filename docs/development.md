@@ -278,7 +278,7 @@ Mod 一覧の**設定ボタン (各 Mod の設定画面を開く) と、行に�
 
 ## カスタムアイテムテクスチャ互換 (既定 ON)
 `neo.cit` + `MixinItemModelResolver` / `MixinReloadableResourceManager`。OptiFine の CIT (Custom Item Textures) と同じ書き方のリソースパックで、アイテムの絵を条件で差し替えます。
-- 投げたトライデント (`neo.cit.ThrownItemModels` + `MixinThrownTridentRenderer` / `MixinThrownTridentRenderState`): 投げたトライデントの品はクライアントへ送られないので、データパックなどがトライデントの名前 (CustomName) を品の見た目の名前 (例 `tw:f1_copper_spear`) にしておくと、トライデントの形の代わりにその見た目 (表示の場所 NONE) で描く。名前が無い・その見た目が無い時はバニラのまま。見た目のモデルは TridentModel と同じ座標 (柄は y 2〜27、穂先は y の小さい側。トライデントの定義と同じ transformation scale 1,-1,-1 を掛ける) で作る
+- 投げたトライデント (`neo.cit.ThrownItemModels` + `MixinThrownTridentRenderer` / `MixinThrownTridentRenderState`): 投げたトライデントの品はクライアントへ送られないので、データパックなどがトライデントの名前 (CustomName) を品の見た目の名前 (例 `tw:f1_copper_spear`) にしておくと、トライデントの形の代わりにその見た目 (表示の場所 NONE) で描く。名前が無い・その見た目が無い時はバニラのまま。見た目のモデルは TridentModel と同じ座標 (柄は y 2〜27、穂先は y の小さい側。トライデントの定義と同じ transformation scale 1,-1,-1 を掛ける) で作る。描く準備は個体・名前・見た目のモデルが変わった時だけ作り直す (リソースを読み直すと作り直す。見た目のモデルの時間で変わる部分は止まって見える)
 - 置き方: `optifine/cit/` の下 (フォルダは自由) に `.properties` と png。`type=item` (省略可)・`items=` が必須。絵は `texture=` (省略時は `.properties` と同じ名前。`./x`・フォルダからの相対・`名前空間:パス` も可)、または `model=` (名前空間つきか `item/` で始まる既存のモデルだけ)
 - 条件: `nbt.display.Name` / `components.custom_name` (完全一致・`pattern:`・`ipattern:`・`regex:`・`iregex:`・先頭の `!`)・`stackSize`・`damage` (値・範囲・`%`)。合うルールが複数あれば `weight` の大きい物
 - 仕組み: リソースの再読み込みの初めに、読む予定のパックから `.properties` と絵を集め、名前空間 `neo_cit` の小さなパック (アイテムの定義・`item/generated` のモデル・絵) を最後に足す。描く時はアイテムのモデルの名前だけを差し替えるので、絵はバニラのアイテムのアトラスに入る

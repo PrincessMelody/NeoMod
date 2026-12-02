@@ -11,5 +11,11 @@ import org.spongepowered.asm.mixin.Unique;
 public abstract class MixinThrownTridentRenderState implements ItemHoldingRenderState {
     @Unique private final ItemStackRenderState neo$item = new ItemStackRenderState();
 
+    @Unique private String neo$itemKey;
+
     @Unique @Override public ItemStackRenderState neo$item() { return neo$item; }
+
+    @Unique @Override public String neo$itemKey() { return neo$itemKey; }
+
+    @Unique @Override public void neo$setItemKey(String key) { neo$itemKey = key; }
 }

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import neo.menu.config.ModManagerConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.item.MissingItemModel;
@@ -34,15 +35,24 @@ import net.minecraft.world.item.Items;
 public final class ThrownItemModels {
     private ThrownItemModels() {}
 
-    /** 描く前の準備 (neo.mixin.MixinThrownTridentRenderer)。使わない時は out を空にする。 */
-    public static void extract(Entity entity, ItemStackRenderState out, ItemModelResolver resolver) {
+    /**
+     * 描く前の準備 (neo.mixin.MixinThrownTridentRenderer)。使わない時は描く準備を空にする。
+     * 個体・名前・見た目のモデルが前のフレームと同じなら、作った準備をそのまま使う (毎フレーム作り直さない。P-45)。
+     * リソースを読み直すと見た目のモデルの物が変わるので、そこで作り直す。
+     */
+    public static void extract(Entity entity, ItemHoldingRenderState holder, ItemModelResolver resolver) {
+        ItemStackRenderState out = holder.neo$item();
+        Component name = resolver == null || !ModManagerConfig.CUSTOM_ITEM_TEXTURES.getValue() ? null : entity.getCustomName();
+        Identifier id = name == null ? null : Identifier.tryParse(name.getString());
+        ItemModel model = id == null ? null : Minecraft.getInstance().getModelManager().getItemModel(id);
+        if (model == null || model instanceof MissingItemModel) {
+            if (holder.neo$itemKey() != null) { out.clear(); holder.neo$setItemKey(null); }
+            return;
+        }
+        String key = entity.getId() + ":" + id + ":" + System.identityHashCode(model);
+        if (key.equals(holder.neo$itemKey())) return;
+        holder.neo$setItemKey(key);
         out.clear();
-        if (resolver == null || !ModManagerConfig.CUSTOM_ITEM_TEXTURES.getValue()) return;
-        Component name = entity.getCustomName();
-        if (name == null) return;
-        Identifier id = Identifier.tryParse(name.getString());
-        if (id == null) return;
-        if (Minecraft.getInstance().getModelManager().getItemModel(id) instanceof MissingItemModel) return;
         ItemStack stack = new ItemStack(Items.TRIDENT);
         stack.set(DataComponents.ITEM_MODEL, id);
         resolver.updateForNonLiving(out, stack, ItemDisplayContext.NONE, entity);
