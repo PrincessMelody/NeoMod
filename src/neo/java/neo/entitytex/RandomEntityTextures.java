@@ -23,7 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * OptiFine のランダムエンティティ (名前の条件とランダム) と同じ書き方で、生き物の本体の絵を差し替える。
+ * OptiFine のランダムエンティティ (名前の条件とランダム) と同じ書き方で、生き物の本体の絵と矢の絵を差し替える。
  * <pre>
  * 元の絵        textures/entity/creeper/creeper.png         (1 番)
  * 差し替える絵  optifine/random/entity/creeper/creeper2.png   (2 番、3 番…。名前が数字で終わる絵は creeper.2.png のように点で区切る)
@@ -56,7 +56,7 @@ public final class RandomEntityTextures {
         EntityConditions.clear();
     }
 
-    /** 本体の絵を選ぶ (neo.mixin.MixinLivingEntityRenderer)。機能が OFF・差し替えが無い時は元の絵をそのまま返す。 */
+    /** 本体の絵を選ぶ (neo.mixin.MixinLivingEntityRendererRandomTexture・MixinArrowRendererRandomTexture)。機能が OFF・差し替えが無い時は元の絵をそのまま返す。 */
     public static Identifier choose(Identifier base, Object renderState) {
         if (!ModManagerConfig.RANDOM_ENTITY_TEXTURES.getValue()) {
             if (!CACHE.isEmpty()) clear(); // OFF にしたら溜めた物を捨てる (P-42)

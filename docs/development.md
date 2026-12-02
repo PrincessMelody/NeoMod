@@ -89,7 +89,7 @@ Mod 名・概要の翻訳は、バニラの言語設定 (いま選んでいる�
 | サウンドブラウザ (`sound_browser`) | ON | クリエイティブインベントリの**左側面の下のタブ**から、読み込み済みの音を一覧・試聴し、`/playsound` をコピーできる (下の「サウンドブラウザ」) |
 | AFK シネマティック (`afk_cinematic_idle`) | **3 分** | **この時間キー・マウスの操作をしない**と、カメラが映画のようにプレイヤーの周りを動く。何か操作すると止まる (下の「AFK シネマティック」)。スライダーで **0 (オフ)・10 秒単位で 10 秒〜10 分**。`options.txt` の `neo_afk_cinematic_idle` 行には、10 秒を 1 とした整数で書く (既定 18 = 3 分。既定のままなら行は作らない) |
 | 旧版の騎乗位置 (`legacy_ride_position`) | **ON** | ゾンビ・スケルトン・ウィッチ・エンダーマンに乗ったときの高さを 1.10.2 に合わせる。Mod を入れた専用サーバーでは常に ON、参加者はサーバーに従う (下の「旧版の騎乗位置」) |
-| ランダムエンティティ互換 (`random_entity_textures`) | ON | リソースパックの `optifine/random/entity/` で、名前の付いた生き物などの本体の絵を差し替える (OptiFine と同じ書き方。nbt 以外の条件に対応) |
+| ランダムエンティティ互換 (`random_entity_textures`) | ON | リソースパックの `optifine/random/entity/` で、名前の付いた生き物・矢の本体の絵を差し替える (OptiFine と同じ書き方。nbt 以外の条件に対応) |
 | カスタムアイテムテクスチャ互換 (`custom_item_textures`) | ON | リソースパックの `optifine/cit/` で、名前・種類・個数・耐久値の条件でアイテムの絵を差し替える (OptiFine と同じ書き方。type=item だけ。エンチャントなどの条件は未対応) |
 | 読み込み画面を非表示 (`hide_loading_screen`) | ON | 起動・リソース再読み込みの LoadingOverlay と、ワールド読み込み画面 (LevelLoadingScreen) の描画だけを止める (下の「読み込み画面の非表示」) |
 
@@ -268,7 +268,7 @@ Mod 一覧の**設定ボタン (各 Mod の設定画面を開く) と、行に�
 - 取得は別のスレッドで行い、画面を閉じても続く。同時に 1 つだけ。戻るとワールド選択画面を作り直して一覧に出す
 
 ## ランダムエンティティ互換 (既定 ON)
-`neo.entitytex` + `MixinEntityRenderState` / `MixinEntityRendererRandomTexture` / `MixinLivingEntityRendererRandomTexture` / `MixinReloadableResourceManager`。OptiFine のランダムエンティティと同じ書き方のリソースパックで、生き物の本体の絵を差し替えます (OptiFine・Entity Texture Features 用のパックがそのまま使える範囲)。
+`neo.entitytex` + `MixinEntityRenderState` / `MixinEntityRendererRandomTexture` / `MixinLivingEntityRendererRandomTexture` / `MixinArrowRendererRandomTexture` / `MixinReloadableResourceManager`。OptiFine のランダムエンティティと同じ書き方のリソースパックで、生き物の本体の絵と、矢 (ふつうの矢・効果付きの矢・光の矢。元の絵は `textures/entity/projectiles/arrow.png` など) の絵を差し替えます (OptiFine・Entity Texture Features 用のパックがそのまま使える範囲)。矢は名前 (`name.N`) と個体の ID で選びます。矢には生き物の状態が無いので、生き物の状態の条件 (`health`・`baby` など) は合いません。
 - 置き方: 元の絵 `textures/entity/creeper/creeper.png` に対して、`optifine/random/entity/creeper/creeper2.png`・`creeper3.png`… (名前が数字で終わる絵は `xxx.2.png`)。ルールは `optifine/random/entity/creeper/creeper.properties`
 - 対応する項目: `textures.<n>` (または `skins.<n>`)・`weights.<n>`・`name.<n>` (完全一致・`pattern:`・`ipattern:`・`regex:`・`iregex:`・先頭の `!` で否定)・`biomes`・`heights` (旧 `minHeight`/`maxHeight`。負の数は括弧)・`baby`・`health` (値・範囲・`%`)・`moonPhase`・`dayTime`・`weather`・`sizes` (スライム・マグマキューブは 0 = 小、ファントム)・`professions` (レベル指定つき)・`colors` (旧 `collarColors`。オオカミ・ネコの首輪、ヒツジの毛)・`blocks` (足元のブロック。状態は見ない)。上から順に見て最初に合ったルールを使い、どれにも合わなければ元の絵。`.properties` が無ければ置いてある番号の絵から選ぶ
 - 選び方: 複数の候補からは、個体の ID から決まる 1 つを選ぶ (同じ個体はいつも同じ絵)。名前は描画のたびに見るので、名前を付け替えるとすぐ変わる。名前以外の条件は、OptiFine と同じくその個体を初めて見た時の状態で決める (`EntityConditions`。見なくなって 2 分で捨てる)
