@@ -2,6 +2,7 @@ package neo.fabric;
 
 import neo.sound.SoundBrowser;
 import neo.bundle.PresetWorldScreen;
+import neo.studio.Studio;
 import neo.cinematic.AfkCinematic;
 import neo.freelook.FreeLookState;
 import neo.map.WorldMapClient;
@@ -35,6 +36,7 @@ public final class NeoCore {
         FreeLookState.init();
         SoundBrowser.init();
         PresetWorldScreen.register();
+        Studio.init();
         AfkCinematic.init();
         LegacyRideClient.init();
     }

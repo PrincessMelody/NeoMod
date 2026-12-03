@@ -1,5 +1,6 @@
 package neo.sound;
 
+import neo.util.SideTab;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -97,7 +98,7 @@ public final class SoundBrowserScreen extends Screen {
 
         // 画面いっぱいを使う (右側面のタブの分だけ空ける)。一覧の行数を最大にするため、
         // 幅に余裕があれば「左 = 一覧 / 右 = 操作」の 2 列、狭いときだけ「上 = 一覧 / 下 = 操作」に積む
-        panelWidth = Math.max(220, width - 8 - (SoundBrowser.TAB_WIDTH - SoundBrowser.TAB_OVERLAP) * 2);
+        panelWidth = Math.max(220, width - 8 - (SideTab.WIDTH - SideTab.OVERLAP) * 2);
         panelHeight = Math.max(160, height - 8);
         left = (width - panelWidth) / 2;
         top = (height - panelHeight) / 2;
@@ -171,7 +172,7 @@ public final class SoundBrowserScreen extends Screen {
         listTop = top + 43;
 
         // 右側面のタブ (選択中)。押すとクリエイティブインベントリに戻る
-        addRenderableWidget(new SoundBrowser.SideTab(left + panelWidth - SoundBrowser.TAB_OVERLAP, top + 6, true, false, this::back));
+        addRenderableWidget(new SideTab(left + panelWidth - SideTab.OVERLAP, top + 6, SoundBrowser.icon(), Component.translatable("neo.sound.tab"), true, false, this::back));
         refreshRows();
     }
 
