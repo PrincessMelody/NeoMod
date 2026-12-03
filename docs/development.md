@@ -89,7 +89,7 @@ Mod 名・概要の翻訳は、バニラの言語設定 (いま選んでいる�
 | サウンドブラウザ (`sound_browser`) | ON | クリエイティブインベントリの**左側面の下のタブ**から、読み込み済みの音を一覧・試聴し、`/playsound` をコピーできる (下の「サウンドブラウザ」) |
 | AFK シネマティック (`afk_cinematic_idle`) | **3 分** | **この時間キー・マウスの操作をしない**と、カメラが映画のようにプレイヤーの周りを動く。何か操作すると止まる (下の「AFK シネマティック」)。スライダーで **0 (オフ)・10 秒単位で 10 秒〜10 分**。`options.txt` の `neo_afk_cinematic_idle` 行には、10 秒を 1 とした整数で書く (既定 18 = 3 分。既定のままなら行は作らない) |
 | 旧版の騎乗位置 (`legacy_ride_position`) | **ON** | ゾンビ・スケルトン・ウィッチ・エンダーマンに乗ったときの高さを 1.10.2 に合わせる。Mod を入れた専用サーバーでは常に ON、参加者はサーバーに従う (下の「旧版の騎乗位置」) |
-| ランダムエンティティ互換 (`random_entity_textures`) | ON | リソースパックの `optifine/random/entity/` で、名前の付いた生き物・矢の本体の絵を差し替える (OptiFine と同じ書き方。nbt 以外の条件に対応) |
+| ランダムエンティティ互換 (`random_entity_textures`) | ON | リソースパックの `optifine/random/entity/` で、名前の付いた生き物・矢の本体の絵を差し替える (OptiFine と同じ書き方。nbt 以外の条件に対応)。`neo/entity/*.bbmodel` の Blockbench の模型で、名前の付いた生き物の形と動きを替える |
 | カスタムアイテムテクスチャ互換 (`custom_item_textures`) | ON | リソースパックの `optifine/cit/` で、名前・種類・個数・耐久値の条件でアイテムの絵を差し替える (OptiFine と同じ書き方。type=item だけ。エンチャントなどの条件は未対応)。投げたトライデントの名前が品の見た目 (item_model) の名前なら、その見た目で描く |
 | 読み込み画面を非表示 (`hide_loading_screen`) | ON | 起動・リソース再読み込みの LoadingOverlay と、ワールド読み込み画面 (LevelLoadingScreen) の描画だけを止める (下の「読み込み画面の非表示」) |
 
@@ -277,6 +277,16 @@ Mod 一覧の**設定ボタン (各 Mod の設定画面を開く) と、行に�
 - 対応しないもの: `nbt` (これを持つルールは使わない)、ラマ・シュルカー・ベッドの色。目・重ね絵などの重ねて描く部分、生き物以外、`optifine/mob/` (旧 Random Mobs の置き場)、`wolf.properties` を `wolf_tame` などの変種に使う規則
 - 負荷: OFF のときは描画用データを作る時に設定を 1 回引くだけ。ON のときは、元の絵ごとに設定を 1 回だけ読み、リソースの再読み込みで捨てる。個体の状態は初めて見た時に 1 回だけ調べる
 - Forge 版には未接続 (Mixin 前提)
+
+### 生き物の模型 (Blockbench の .bbmodel、ランダムエンティティ互換のスイッチと共通)
+`neo.entitymodel` (`BbModel`・`BbEntityModels`・`ModelRenderState`) + `MixinLivingEntityRendererBbModel` / `MixinEntityRenderState` / `MixinReloadableResourceManager`。名前を付けた生き物を、リソースパックに置いた Blockbench の模型の形で描き、模型の中の動きで動かします。
+- 置き方: `assets/<名前空間>/neo/entity/**/*.bbmodel`。形 (箱・骨・箱と骨の回転)・埋め込みの絵 (`data:image/png;base64`)・動きを 1 つのファイルからそのまま読む。Generic Model・Animated Java などの形式で作った物でよい
+- 合う生き物: bbmodel の `neo.render` に書く: `"neo": {"render": {"entity": "minecraft:husk", "name": "regex:Boss.*", "scale": 1.0, "head": "head"}}`。`name` は名前の条件 (書き方はランダムエンティティ互換の `name.<n>` と同じ)、`entity` を省くとどの種類でも、`scale` は大きさ (1 = 1 ドット 1/16 ブロック。生き物の大きさ (attribute scale) も掛かる)、`head` は見ている方へ向ける骨の名前 (既定 `head`)。`neo.render` が無ければ `neo.entity.displayName` の完全一致
+- 座標: Blockbench のまま (y が上、足もとが 0、生き物の前が北 = -z)。骨・箱の回転は Z・Y・X の順の角度。動きの回転は Blockbench の表示と同じく x・y の符号を反対にして足す、位置は x の符号を反対にして足す
+- 動きの選び方: 止まっている間は `idle`、歩く速さに合わせて `walk` を重ねる (walk の 1 周 = バニラの脚の振りの 1 周)。その上に「技の動き」を 1 つ重ねる: 死んでいく間は `death`、それ以外はオフハンドの品の `custom_model_data` の `strings` にある動きの名前、無ければ腕を振った時に `attack`。`名前#何か` と書くと、`#` の後ろが変わるたびに頭から出し直す。`strings` の中の loop の動きは `idle` の代わりのふだんの動きになる。切り替わりは 0.15 秒でつなぐ。`once` は終わると元へ戻り、`hold` は最後の形で止まる。キーフレームの間は直線・Catmull-Rom・step (bezier は直線)。Molang の式は読まない (数でない値は 0、大きさは 1)
+- 描き方: 体の submitModel を `submitCustomGeometry` (entityCutout。半透明の時は entityTranslucent) に置き換える。明るさ・殴られた時の赤い光はそのまま。模型を描いている生き物は重ね描き (鎧・手の品・頭の品) をしない。名札は描く。縁取り (発光の効果) は付かない
+- 負荷: OFF・名前の無い生き物は、描画用データを作る時に設定と名前を見るだけ。模型は最初に使う時にまとめて読み、絵を登録し、リソースの再読み込みで捨てる。合った個体だけ、描画用データを作るたびに骨の形を計算する (見なくなって 2 分で覚えを捨てる)
+- 読まないもの: `neo.entity` の体力・攻撃力などの値 (生き物を新しく作る仕組みは無い。見た目と動きだけ)、メッシュ (cube 以外)、絵の外部ファイル、動きの効果音・粒の欄
 
 ## カスタムアイテムテクスチャ互換 (既定 ON)
 `neo.cit` + `MixinItemModelResolver` / `MixinReloadableResourceManager`。OptiFine の CIT (Custom Item Textures) と同じ書き方のリソースパックで、アイテムの絵を条件で差し替えます。

@@ -254,7 +254,7 @@
   "neo.preset_world.done": "Installed %s. Go back to see it in the world list",
   "neo.preset_world.failed": "Could not install %s: %s",
   "option.modmenu.random_entity_textures": "Random Entities Compat",
-  "option.modmenu.random_entity_textures.tooltip": "Replaces textures of named mobs etc. from resource packs (OptiFine format)",
+  "option.modmenu.random_entity_textures.tooltip": "Replaces textures of named mobs etc. from resource packs (OptiFine format), and their shape and animations with Blockbench models (neo/entity/*.bbmodel)",
   "option.modmenu.random_entity_textures.true": "On",
   "option.modmenu.random_entity_textures.false": "Off",
   "option.modmenu.custom_item_textures": "Custom Item Textures Compat",
