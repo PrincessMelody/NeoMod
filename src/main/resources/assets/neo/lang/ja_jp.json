@@ -254,7 +254,7 @@
   "neo.preset_world.done": "%s を入れました。戻るとワールドの一覧に出ます",
   "neo.preset_world.failed": "%s を入れられませんでした: %s",
   "option.modmenu.random_entity_textures": "ランダムエンティティ互換",
-  "option.modmenu.random_entity_textures.tooltip": "名前を付けた mob などの見た目を、リソースパックの絵に差し替える（OptiFine と同じ書き方）",
+  "option.modmenu.random_entity_textures.tooltip": "名前を付けた mob などの見た目を、リソースパックの絵（OptiFine と同じ書き方）や Blockbench の模型（neo/entity/*.bbmodel）に差し替える",
   "option.modmenu.random_entity_textures.true": "オン",
   "option.modmenu.random_entity_textures.false": "オフ",
   "option.modmenu.custom_item_textures": "カスタムアイテムテクスチャ互換",
